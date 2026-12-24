@@ -1,5 +1,5 @@
 /**
- * Plugin entry point — @my-org/hello-world
+ * Plugin entry point — hello-world
  *
  * A minimal, working starter for Signals & Sorcery plugins. Rename the ids
  * and metadata below, build your UI in HelloWorldPanel.tsx, run `npm run
@@ -7,7 +7,7 @@
  *
  * Lifecycle:
  *   1. The host reads plugin.json and loads the file named by "main".
- *   2. It imports the default export (this class) and constructs it.
+ *   2. It imports the default export, an instance of this class.
  *   3. activate(host) runs once — `host` is your entire API surface.
  *   4. getUIComponent() returns the React panel shown in the accordion.
  *   5. deactivate() runs on disable/shutdown (finish within ~5s).
@@ -30,7 +30,7 @@ import type {
 import { HelloWorldPanel } from './HelloWorldPanel';
 
 export class HelloWorldPlugin implements GeneratorPlugin {
-  readonly id = '@my-org/hello-world';
+  readonly id = 'hello-world';
   readonly displayName = 'Hello World';
   readonly version = '1.0.0';
   readonly description = 'A starter template for building Signals & Sorcery plugins';
@@ -74,8 +74,8 @@ export class HelloWorldPlugin implements GeneratorPlugin {
     // e.g. regenerate when the chord progression changes.
   }
 
-  // Advanced: implement getSkills() to expose LLM-callable actions to the
-  // in-app assistant. See the chat plugin for a complete example.
+  // Advanced: implement getAgentSkills() to give agents written know-how about
+  // your panel. They find it with the skill_search tool.
 }
 
-export default HelloWorldPlugin;
+export default new HelloWorldPlugin();

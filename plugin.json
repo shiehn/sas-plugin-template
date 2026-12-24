@@ -1,10 +1,11 @@
 {
-  "id": "@my-org/hello-world",
+  "id": "hello-world",
   "displayName": "Hello World",
   "version": "1.0.0",
   "description": "A starter template for building Signals & Sorcery plugins",
   "generatorType": "midi",
   "main": "dist/index.js",
+  "renderer": "dist/ui.bundle.js",
   "author": "Your Name",
   "icon": "icon.svg",
   "minHostVersion": "2.0.0",

@@ -27,23 +27,34 @@ npm run dev        # watch mode — rebuild on save
 
 ## Install into the app
 
-The host discovers external plugins in `plugins/` inside its user-data folder, and loads each one's
-`dist/index.js` (the file named by `"main"` in `plugin.json`):
+Studio looks for plugins in its `plugins` folder and loads each one's `dist/index.js` (the file named by `"main"` in
+`plugin.json`):
 
 | OS | Plugins folder |
 |----|----------------|
-| macOS | `~/Library/Application Support/Signals & Sorcery/plugins/` |
-| Windows | `%APPDATA%\Signals & Sorcery\plugins\` |
-| Linux | `~/.config/Signals & Sorcery/plugins/` |
+| macOS | `~/Library/Application Support/signals-and-sorcery/plugins/` |
+| Windows | `%APPDATA%\signals-and-sorcery\plugins\` |
+| Linux | `~/.local/share/signals-and-sorcery/plugins/` |
 
-During development, symlink this folder in (macOS shown):
+Settings → **Manage Plugins** → **Open Folder** opens it.
+
+Copy the built plugin there after each build, into a folder with the same name as its `id` (macOS shown). A link to a
+folder elsewhere is not followed:
 
 ```bash
-ln -s "$PWD" "$HOME/Library/Application Support/Signals & Sorcery/plugins/hello-world"
+PLUGIN="$HOME/Library/Application Support/signals-and-sorcery/plugins/hello-world"
+mkdir -p "$PLUGIN" && cp -R plugin.json icon.svg dist node_modules "$PLUGIN/"
 ```
 
-Then restart Signals & Sorcery — your panel appears in the workstation. A plugin that fails to load is
-logged and skipped; it never crashes the app. (Settings → **Manage Plugins** opens this folder.)
+Studio releases up to 6.0.5 need `node_modules` in that folder, for React and the SDK; later ones bring both. Restart
+Studio, and your panel appears in the workstation. A plugin that fails to load never stops Studio: Settings → **Manage
+Plugins** lists it, and releases after 6.0.5 give the reason there.
+
+The build makes two files. `dist/index.js` (`"main"`) is the plugin itself and runs in Studio's main process;
+`dist/ui.bundle.js` (`"renderer"`) is its panel and runs in Studio's window, with Studio's own React and SDK.
+
+To let others install it with **Add Plugin** and your repository's address, take `dist/` out of `.gitignore` and commit the
+build: Studio clones the repository and does not build it.
 
 ## Files
 
@@ -51,9 +62,10 @@ logged and skipped; it never crashes the app. (Settings → **Manage Plugins** o
 |------|---------|
 | `plugin.json` | Manifest — validated on load (`id`, `displayName`, `version`, `main`, `generatorType`, `capabilities`) |
 | `index.ts` | Plugin class — lifecycle + metadata (implements `GeneratorPlugin`) |
+| `ui.ts` | What the window's bundle exports: the panel |
 | `HelloWorldPanel.tsx` | React UI rendered in the accordion (uses the SDK's `<TrackRow>`) |
 | `icon.svg` | 24×24 panel icon (referenced by `plugin.json`) |
-| `tsup.config.ts` | Build config — externalizes react + SDK (never bundle them) |
+| `tsup.config.ts` | Build config — react and the SDK come from Studio (never bundle them) |
 | `tsconfig.json` | TypeScript config |
 
 Keep `plugin.json` and `index.ts` in sync: the manifest's `id` / `displayName` / `version` /
@@ -63,12 +75,13 @@ Keep `plugin.json` and `index.ts` in sync: the manifest's `id` / `displayName` /
 
 ```json
 {
-  "id": "@my-org/hello-world",        // required — npm-style scoped id
+  "id": "hello-world",                // required — a scoped id (@you/name) shows its panel only after 6.0.5
   "displayName": "Hello World",       // required
   "version": "1.0.0",                 // required — semver
   "description": "…",                 // required
   "generatorType": "midi",            // required — midi | audio | sample | hybrid
   "main": "dist/index.js",            // required — built CommonJS entry
+  "renderer": "dist/ui.bundle.js",    // the panel, built for Studio's window
   "author": "Your Name",              // optional
   "icon": "icon.svg",                 // optional — 24×24 svg/png in the plugin dir
   "minHostVersion": "2.0.0",          // optional — minimum host/SDK version
