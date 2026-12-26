@@ -146,7 +146,11 @@ export function HelloWorldPanel({
       try {
         // The musical context: key, mode, BPM, bars, time signature, chords.
         const ctx: MusicalContext = await host.getMusicalContext();
-        const beatsPerBar = parseInt(ctx.timeSignature.split('/')[0], 10) || 4;
+        // Convert meter numerator/denominator to quarter-note beats per bar (e.g. 6/8 -> 3, 12/8 -> 6, 4/4 -> 4).
+        const [numRaw, denRaw] = (ctx.timeSignature || '4/4').split('/');
+        const num = parseInt(numRaw, 10) || 4;
+        const den = parseInt(denRaw, 10) || 4;
+        const beatsPerBar = num * (4 / den);
         const totalBeats = ctx.bars * beatsPerBar;
 
         let notes: PluginMidiNote[];
@@ -304,31 +308,65 @@ export function HelloWorldPanel({
       {/* <TrackRow> is the shared, host-styled track component the built-in
           plugins use. It needs the current runtime/FX state plus handlers for
           each control; we keep that in `tracks` above and update on callback. */}
-      {tracks.map((track) => (
-        <TrackRow
-          key={track.handle.id}
-          track={track.handle}
-          prompt={track.prompt}
-          runtimeState={track.runtimeState}
-          drawerOpen={track.drawerOpen}
-          drawerTab="pick"
-          isGenerating={track.isGenerating}
-          isAuthenticated={isAuthenticated}
-          error={track.error}
-          hasMidi={track.hasMidi}
-          generationProgress={track.generationProgress}
-          onPromptChange={(p: string) =>
-            setPrompts((prev) => ({ ...prev, [track.handle.id]: p }))
-          }
-          onGenerate={() => void handleGenerate(track.handle.id)}
-          onShuffle={() => void handleShuffle(track.handle.id)}
-          onDelete={() => void handleDelete(track.handle.id)}
-          onMuteToggle={() => void host.setTrackMute(track.handle.id, !track.runtimeState.muted)}
-          onSoloToggle={() => void host.setTrackSolo(track.handle.id, !track.runtimeState.solo)}
-          onVolumeChange={(v: number) => void host.setTrackVolume(track.handle.id, v)}
-          onPanChange={(p: number) => void host.setTrackPan(track.handle.id, p)}
-        />
-      ))}
+      {tracks.map((track) => {
+        const currentPrompt = prompts[track.handle.id] ?? track.prompt;
+        const updateRuntime = (patch: Partial<TrackMixerState>): void => {
+          setTracks((prev) =>
+            prev.map((t) =>
+              t.handle.id === track.handle.id
+                ? { ...t, runtimeState: { ...t.runtimeState, ...patch } }
+                : t,
+            ),
+          );
+        };
+        return (
+          <TrackRow
+            key={track.handle.id}
+            track={track.handle}
+            prompt={currentPrompt}
+            runtimeState={track.runtimeState}
+            drawerOpen={track.drawerOpen}
+            drawerTab="pick"
+            isGenerating={track.isGenerating}
+            // Offline fallback writes a demo scale without requiring sign-in (SAS-043).
+            isAuthenticated={true}
+            error={track.error}
+            hasMidi={track.hasMidi}
+            generationProgress={track.generationProgress}
+            onPromptChange={(p: string) => {
+              setPrompts((prev) => ({ ...prev, [track.handle.id]: p }));
+              setTracks((prev) =>
+                prev.map((t) =>
+                  t.handle.id === track.handle.id ? { ...t, prompt: p } : t,
+                ),
+              );
+            }}
+            onGenerate={() => void handleGenerate(track.handle.id)}
+            onShuffle={() => void handleShuffle(track.handle.id)}
+            onDelete={() => void handleDelete(track.handle.id)}
+            onMuteToggle={() => {
+              const next = !track.runtimeState.muted;
+              updateRuntime({ muted: next });
+              void host.setTrackMute(track.handle.id, next).catch(() => updateRuntime({ muted: !next }));
+            }}
+            onSoloToggle={() => {
+              const next = !track.runtimeState.solo;
+              updateRuntime({ solo: next });
+              void host.setTrackSolo(track.handle.id, next).catch(() => updateRuntime({ solo: !next }));
+            }}
+            onVolumeChange={(v: number) => {
+              const prev = track.runtimeState.volume;
+              updateRuntime({ volume: v });
+              void host.setTrackVolume(track.handle.id, v).catch(() => updateRuntime({ volume: prev }));
+            }}
+            onPanChange={(p: number) => {
+              const prev = track.runtimeState.pan;
+              updateRuntime({ pan: p });
+              void host.setTrackPan(track.handle.id, p).catch(() => updateRuntime({ pan: prev }));
+            }}
+          />
+        );
+      })}
 
       <button
         onClick={() => void handleAddTrack()}
